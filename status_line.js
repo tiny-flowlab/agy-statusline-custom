@@ -594,13 +594,9 @@ process.stdin.on('end', async () => {
                 if (realQuota) {
                   realQuota.remainingFraction = targetPercent / 100;
                 }
-                // Reset session-level cumulative counters to start fresh from the calibrated point
-                sessionState.cumulative_input = 0;
-                sessionState.cumulative_output = 0;
-                sessionState.cumulative_cache = 0;
-                sessionState.accumulated_cache_read_tokens = 0;
-                sessionState.display_input = 0;
-                sessionState.display_output = 0;
+                // Reset session-level quota interpolation counters to start fresh from the calibrated point
+                sessionState.quota_consumed_input = 0;
+                sessionState.quota_consumed_output = 0;
                 
                 // Calculate historical load to allow natural aging-out recovery of sliding window
                 const safetyLimitDenominator = 10000000;
@@ -713,6 +709,10 @@ process.stdin.on('end', async () => {
       sessionState.cumulative_output = (sessionState.cumulative_output || 0) + currentOutput;
       sessionState.cumulative_cache = (sessionState.cumulative_cache || 0) + cacheHit;
 
+      // Track token consumption specifically for quota interpolation to keep UI token counts monotonic
+      sessionState.quota_consumed_input = (sessionState.quota_consumed_input || 0) + currentInput;
+      sessionState.quota_consumed_output = (sessionState.quota_consumed_output || 0) + currentOutput;
+
       // Keep backup helper keys and backwards compatibility fully synchronized
       sessionState.accumulated_cache_read_tokens = sessionState.cumulative_cache;
       sessionState.display_input = sessionState.cumulative_input;
@@ -804,7 +804,7 @@ process.stdin.on('end', async () => {
     calculatedSafetyQuota = Math.max(0, Math.min(100, calculatedSafetyQuota));
 
     // 2. Segmented Linear Interpolation: Blend discrete server steps with continuous local session consumption
-    const sessionTokensUsed = sessionCumInput + sessionCumOutput;
+    const sessionTokensUsed = (sessionState.quota_consumed_input || 0) + (sessionState.quota_consumed_output || 0);
     const liveQuotaDenominator = 1000000; // 1M tokens denominator to make live quota highly responsive and visible
     const sessionConsumedPercent = (sessionTokensUsed / liveQuotaDenominator) * 100;
 
@@ -814,12 +814,8 @@ process.stdin.on('end', async () => {
       
       // If a genuine server quota change/update occurs, reset session accumulators to align with the new server baseline
       if (serverQuotaPercent !== prevServerQuota) {
-        sessionState.cumulative_input = 0;
-        sessionState.cumulative_output = 0;
-        sessionState.cumulative_cache = 0;
-        sessionState.accumulated_cache_read_tokens = 0;
-        sessionState.display_input = 0;
-        sessionState.display_output = 0;
+        sessionState.quota_consumed_input = 0;
+        sessionState.quota_consumed_output = 0;
         sessionState.starting_quota = serverQuotaPercent;
         sessionState.last_live_quota = serverQuotaPercent;
       }
