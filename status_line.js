@@ -3,129 +3,132 @@ const path = require('path');
 const os = require('os');                        // FIX #1: use os.homedir() instead of hardcoded path
 const { execSync } = require('child_process');
 
+// Handle direct execution helper commands
+if (process.argv.includes('--version') || process.argv.includes('-v')) {
+  console.log("agy-status-line v0.5.0");
+  process.exit(0);
+}
+if (process.argv.includes('--help') || process.argv.includes('-h') || process.argv.includes('help')) {
+  console.log("agy-status-line - Rich 3-line terminal status bar plugin for Antigravity CLI");
+  console.log("Powered by Tiny (https://tiny-flowlab.com)");
+  process.exit(0);
+}
+
 async function fetchRealQuota(activeModelId, projectId) {
-  const homeDir = os.homedir() || os.tmpdir() || '';
-  const tokenPath = path.join(homeDir, '.gemini', 'antigravity-cli', 'antigravity-oauth-token');
-
-  if (!fs.existsSync(tokenPath)) {
-    if (process.env.DEBUG) process.stderr.write(`[status_line] Token file not found at ${tokenPath}\n`);
-    return null;
-  }
-
-  let tokenData;
-  try {
-    const fileContent = fs.readFileSync(tokenPath, 'utf8');
-    tokenData = JSON.parse(fileContent);
-  } catch (err) {
-    if (process.env.DEBUG) process.stderr.write(`[status_line] Failed to parse token: ${err.message}\n`);
-    return null;
-  }
-
-  if (!tokenData || !tokenData.token || !tokenData.token.access_token) {
-    if (process.env.DEBUG) process.stderr.write(`[status_line] No access token in token file\n`);
-    return null;
-  }
-
-  const accessToken = tokenData.token.access_token;
-  let pId = projectId || process.env.ANTIGRAVITY_PROJECT_ID || 'shaped-array-sg251';
-  let projectField = pId;
-  if (pId && !pId.startsWith('projects/')) {
-    projectField = `projects/${pId}`;
-  }
-
-  const url = 'https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota';
+  const port = process.env.ANTIGRAVITY_LS_ADDRESS ? process.env.ANTIGRAVITY_LS_ADDRESS.split(':')[1] : '40443';
+  const url = `http://localhost:${port}/exa.language_server_pb.LanguageServerService/GetUserStatus`;
   
   if (process.env.DEBUG) {
-    process.stderr.write(`[status_line] Querying retrieveUserQuota for project: ${projectField}\n`);
+    process.stderr.write(`[status_line] Fetching real quota from Local Antigravity LS: ${url}\n`);
   }
 
   try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
     const response = await fetch(url, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${accessToken}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ project: projectField }),
-      signal: AbortSignal.timeout(1200)
+      body: JSON.stringify({}),
+      signal: controller.signal
     });
+    clearTimeout(timeoutId);
 
     if (!response.ok) {
-      if (process.env.DEBUG) process.stderr.write(`[status_line] retrieveUserQuota HTTP error: ${response.status}\n`);
+      if (process.env.DEBUG) process.stderr.write(`[status_line] LS GetUserStatus HTTP error: ${response.status}\n`);
       return null;
     }
 
     const data = await response.json();
-    if (!data || !data.buckets || !Array.isArray(data.buckets)) {
-      if (process.env.DEBUG) process.stderr.write(`[status_line] Invalid quota response format\n`);
+    if (!data || !data.userStatus || !data.userStatus.cascadeModelConfigData || !Array.isArray(data.userStatus.cascadeModelConfigData.clientModelConfigs)) {
+      if (process.env.DEBUG) process.stderr.write(`[status_line] Invalid LS response structure\n`);
       return null;
     }
 
-    const model = (activeModelId || '').toLowerCase();
-    const getVersion = (str) => {
-      const match = str.match(/(\d+(?:\.\d+)?)/);
-      return match ? parseFloat(match[1]) : null;
-    };
-    const activeVer = getVersion(model);
+    const configs = data.userStatus.cascadeModelConfigData.clientModelConfigs;
+    const model = (activeModelId || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-    let bucket = null;
-
-    // 1. Precise match with version guard
-    bucket = data.buckets.find(b => {
-      const bId = b.modelId.toLowerCase();
-      const nameMatch = model.includes(bId) || bId.includes(model);
-      if (!nameMatch) return false;
-      if (activeVer) {
-        const bVer = getVersion(bId);
-        if (bVer && bVer !== activeVer) return false;
-      }
-      return true;
+    let matchedConfig = configs.find(c => {
+      const label = (c.label || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      return label.includes(model) || model.includes(label);
     });
 
-    // 2. Version-aligned type fallback (flash vs pro)
-    if (!bucket) {
+    if (!matchedConfig && model) {
       if (model.includes('flash')) {
-        bucket = data.buckets.find(b => {
-          const bId = b.modelId.toLowerCase();
-          if (!bId.includes('flash')) return false;
-          if (activeVer) {
-            const bVer = getVersion(bId);
-            if (bVer && bVer !== activeVer) return false;
-          }
-          return true;
-        });
+        matchedConfig = configs.find(c => (c.label || '').toLowerCase().includes('flash'));
       } else if (model.includes('pro')) {
-        bucket = data.buckets.find(b => {
-          const bId = b.modelId.toLowerCase();
-          if (!bId.includes('pro')) return false;
-          if (activeVer) {
-            const bVer = getVersion(bId);
-            if (bVer && bVer !== activeVer) return false;
-          }
-          return true;
-        });
+        matchedConfig = configs.find(c => (c.label || '').toLowerCase().includes('pro'));
+      } else if (model.includes('sonnet')) {
+        matchedConfig = configs.find(c => (c.label || '').toLowerCase().includes('sonnet'));
+      } else if (model.includes('opus')) {
+        matchedConfig = configs.find(c => (c.label || '').toLowerCase().includes('opus'));
+      } else if (model.includes('gpt')) {
+        matchedConfig = configs.find(c => (c.label || '').toLowerCase().includes('gpt'));
       }
     }
 
-    // 3. Absolute fallback only if model is unversioned
-    if (!bucket && !activeVer) {
-      bucket = data.buckets.find(b => b.modelId === 'gemini-3.1-pro-preview') || data.buckets[0];
+    if (!matchedConfig) {
+      matchedConfig = configs[0];
     }
 
-    if (bucket) {
+    if (matchedConfig && matchedConfig.quotaInfo) {
+      const q = matchedConfig.quotaInfo;
       if (process.env.DEBUG) {
-        process.stderr.write(`[status_line] Matched bucket: ${bucket.modelId}, remainingFraction: ${bucket.remainingFraction}\n`);
+        process.stderr.write(`[status_line] Matched LS Model: ${matchedConfig.label}, remainingFraction: ${q.remainingFraction}, resetTime: ${q.resetTime}\n`);
       }
       return {
-        remainingFraction: Number.isFinite(bucket.remainingFraction) ? bucket.remainingFraction : 1.0,
-        resetTime: bucket.resetTime || ''
+        remainingFraction: typeof q.remainingFraction === 'number' ? q.remainingFraction : 1.0,
+        resetTime: q.resetTime || ''
       };
     }
   } catch (err) {
-    if (process.env.DEBUG) process.stderr.write(`[status_line] Error in fetchRealQuota: ${err.message}\n`);
+    if (process.env.DEBUG) process.stderr.write(`[status_line] Error in fetchRealQuota from LS: ${err.message}\n`);
   }
 
   return null;
+}
+
+if (process.argv.includes('--fetch-quota')) {
+  const idx = process.argv.indexOf('--fetch-quota');
+  const mName = process.argv[idx + 1] || 'Gemini';
+  const pId = process.argv[idx + 2] || '';
+  const sId = process.argv[idx + 3] || '';
+  
+  (async () => {
+    try {
+      const q = await fetchRealQuota(mName, pId);
+      if (q) {
+        const statePath = path.join(__dirname, 'session_state.json');
+        let state = { sessions: {} };
+        if (fs.existsSync(statePath)) {
+          try {
+            state = JSON.parse(fs.readFileSync(statePath, 'utf8')) || { sessions: {} };
+          } catch(e) {}
+        }
+        if (!state.sessions) state.sessions = {};
+        if (sId) {
+          if (!state.sessions[sId]) {
+            state.sessions[sId] = {};
+          }
+          const quotaVal = q.remainingFraction * 100;
+          state.sessions[sId].cached_quota = quotaVal;
+          state.sessions[sId].cached_reset_time = q.resetTime;
+          state.sessions[sId].quota_last_fetched = Date.now();
+          
+          // Update global cache as fallback for new sessions
+          state.last_known_quota = quotaVal;
+          state.last_known_reset_time = q.resetTime;
+          
+          fs.writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8');
+        }
+      }
+    } catch (err) {
+      // Ignored in background
+    }
+    process.exit(0);
+  })();
+  return;
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -265,8 +268,9 @@ process.stdin.on('data', chunk => {
 });
 
 process.stdin.on('end', async () => {
+  let stateNeedsSave = false;
   try {
-    fs.writeFileSync(path.join(__dirname, 'stdin.log'), inputData, 'utf8');
+    fs.writeFile(path.join(__dirname, 'stdin.log'), inputData, 'utf8', () => {});
   } catch (err) {}
 
   // ── 1. Parse JSON input ──────────────────────────────────────────────────
@@ -291,16 +295,7 @@ process.stdin.on('end', async () => {
   }
 
   let realQuota = null;
-  try {
-    realQuota = await fetchRealQuota(modelName || activeModelId, process.env.ANTIGRAVITY_PROJECT_ID);
-  } catch (err) {
-    if (process.env.DEBUG) process.stderr.write(`[status_line] fetchRealQuota failed: ${err.message}\n`);
-  }
-
   let serverQuotaPercent = null;
-  if (realQuota !== null) {
-    serverQuotaPercent = realQuota.remainingFraction * 100;
-  }
 
   const themeName = (process.env.AGY_STATUS_THEME || 'aurora').toLowerCase();
   const theme = Object.prototype.hasOwnProperty.call(THEMES, themeName) ? THEMES[themeName] : THEMES.aurora;
@@ -445,11 +440,73 @@ process.stdin.on('end', async () => {
         last_step_signature: '',
         starting_quota: serverQuotaPercent !== null ? serverQuotaPercent : remainingPercent
       };
+      stateNeedsSave = true;
     }
 
     const sessionState = state.sessions[sessionId];
+
+    // Load cached quota if exists, otherwise fallback to global last known quota
+    let cachedQ = sessionState.cached_quota !== undefined ? sessionState.cached_quota : state.last_known_quota;
+    let cachedR = sessionState.cached_reset_time !== undefined ? sessionState.cached_reset_time : state.last_known_reset_time;
+
+    // First-time load safeguard: perform synchronous fetch if absolutely no cache exists to prevent Checking... freeze
+    if (cachedQ === undefined) {
+      if (process.env.DEBUG) process.stderr.write(`[status_line] No cached quota found. Performing synchronous first-time fetch...\n`);
+      try {
+        const q = await fetchRealQuota(modelName || activeModelId || 'Gemini', process.env.ANTIGRAVITY_PROJECT_ID || 'shaped-array-sg251');
+        if (q) {
+          cachedQ = q.remainingFraction * 100;
+          cachedR = q.resetTime;
+          stateNeedsSave = true;
+          sessionState.cached_quota = cachedQ;
+          sessionState.cached_reset_time = cachedR;
+          sessionState.quota_last_fetched = Date.now();
+          state.last_known_quota = cachedQ;
+          state.last_known_reset_time = cachedR;
+        }
+      } catch (err) {
+        if (process.env.DEBUG) process.stderr.write(`[status_line] First-time sync fetch failed: ${err.message}\n`);
+      }
+    }
+
+    if (cachedQ !== undefined) {
+      serverQuotaPercent = cachedQ;
+      realQuota = {
+        remainingFraction: cachedQ / 100,
+        resetTime: cachedR || ''
+      };
+    }
+
+    // Trigger background async quota fetch if never fetched or cache stale (older than 30s)
+    const lastFetched = sessionState.quota_last_fetched || 0;
+    if (!lastFetched || (currentTime - lastFetched > 30000)) {
+      sessionState.quota_last_fetched = currentTime;
+      try {
+        stateNeedsSave = true;
+      } catch (e) {}
+
+      try {
+        const { spawn } = require('child_process');
+        const child = spawn(process.execPath, [
+          path.join(__dirname, 'status_line.js'),
+          '--fetch-quota',
+          modelName || activeModelId || 'Gemini',
+          process.env.ANTIGRAVITY_PROJECT_ID || 'shaped-array-sg251',
+          sessionId
+        ], {
+          detached: true,
+          stdio: 'ignore',
+          env: { ...process.env },
+          cwd: __dirname
+        });
+        child.unref();
+      } catch (err) {
+        if (process.env.DEBUG) process.stderr.write(`[status_line] Failed to spawn background quota fetcher: ${err.message}\n`);
+      }
+    }
+
     if (sessionState.starting_quota === undefined || isNaN(sessionState.starting_quota) || (serverQuotaPercent !== null && sessionState.starting_quota === 100)) {
-      sessionState.starting_quota = serverQuotaPercent !== null ? serverQuotaPercent : remainingPercent;
+      sessionState.starting_quota = serverQuotaPercent !== null ? serverQuotaPercent : (state.last_known_quota !== undefined ? state.last_known_quota : remainingPercent);
     }
 
     // Ensure session-level cumulative tracking fields are initialized to 0
@@ -469,17 +526,42 @@ process.stdin.on('end', async () => {
 
           // Check if we already processed this message
           if (lastMsgTime && (!sessionState.last_sync_timestamp || sessionState.last_sync_timestamp < lastMsgTime)) {
-            // Check for explicit sync command or natural language calibration patterns
-            // e.g. "60%" and "2시간 52분" or "2h 52m"
-            const percentMatch = lastMsg.match(/(\d+(?:\.\d+)?)%/);
+            // Precision targeted calibration for the active model from multi-model reports
+            let targetPercent = null;
+            const modelKey = (modelName || activeModelId || '').toLowerCase().replace(/\s+/g, '');
+            
+            if (modelKey && (lastMsg.toLowerCase().includes('quota') || lastMsg.toLowerCase().includes('usage') || lastMsg.toLowerCase().includes('available') || lastMsg.toLowerCase().includes('██'))) {
+              const msgLines = lastMsg.split('\n');
+              for (let i = 0; i < msgLines.length; i++) {
+                const lineClean = msgLines[i].toLowerCase().replace(/[^a-z0-9]/g, '');
+                const keyClean = modelKey.replace(/[^a-z0-9]/g, '');
+                if (lineClean.includes(keyClean) || keyClean.includes(lineClean)) {
+                  // Scan the line and next 2 lines for the percentage
+                  for (let j = i; j <= Math.min(i + 2, msgLines.length - 1); j++) {
+                    const linePercentMatch = msgLines[j].match(/(\d+(?:\.\d+)?)%/);
+                    if (linePercentMatch) {
+                      targetPercent = parseFloat(linePercentMatch[1]);
+                      break;
+                    }
+                  }
+                  if (targetPercent !== null) break;
+                }
+              }
+            }
+
+            // Fallback to first percentage in message if precision scan yielded nothing
+            if (targetPercent === null) {
+              const percentMatch = lastMsg.match(/(\d+(?:\.\d+)?)%/);
+              if (percentMatch) {
+                targetPercent = parseFloat(percentMatch[1]);
+              }
+            }
             
             let hours = 0;
             let minutes = 0;
             let timeFound = false;
 
-            if (percentMatch) {
-              const targetPercent = parseFloat(percentMatch[1]);
-              
+            if (targetPercent !== null) {
               // Try parsing time: "X시간 Y분" or "Xh Ym"
               const fullTimeMatch = lastMsg.match(/(\d+)\s*(?:시간|h)\s*(\d+)\s*(?:분|m)/i);
               if (fullTimeMatch) {
@@ -507,6 +589,11 @@ process.stdin.on('end', async () => {
                 
                 // Align starting_quota
                 sessionState.starting_quota = targetPercent;
+                sessionState.cached_quota = targetPercent;
+                serverQuotaPercent = targetPercent;
+                if (realQuota) {
+                  realQuota.remainingFraction = targetPercent / 100;
+                }
                 // Reset session-level cumulative counters to start fresh from the calibrated point
                 sessionState.cumulative_input = 0;
                 sessionState.cumulative_output = 0;
@@ -537,8 +624,8 @@ process.stdin.on('end', async () => {
                   process.stderr.write(`[status_line] Auto-Calibrated Session to ${targetPercent}% and Reset in ${hours}h ${minutes}m!\n`);
                 }
                 
-                // Save updated state immediately
-                fs.writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8');
+                // Defer saving updated state
+                stateNeedsSave = true;
               }
             } else {
               // Try command parsing: /sync <percent> <time>
@@ -580,7 +667,7 @@ process.stdin.on('end', async () => {
                 
                 sessionState.last_sync_timestamp = lastMsgTime;
                 
-                fs.writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8');
+                stateNeedsSave = true;
               }
             }
           }
@@ -632,12 +719,8 @@ process.stdin.on('end', async () => {
       sessionState.display_output = sessionState.cumulative_output;
       sessionState.last_step_signature = stepSignature;
 
-      // Save back to file
-      try {
-        fs.writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8');
-      } catch (err) {
-        if (process.env.DEBUG) process.stderr.write(`[status_line] Failed to write session state: ${err.message}\n`);
-      }
+      // Mark for deferred save
+      stateNeedsSave = true;
     }
 
     accumulatedCache = sessionState.accumulated_cache_read_tokens || 0;
@@ -720,33 +803,55 @@ process.stdin.on('end', async () => {
     if (!isFinite(calculatedSafetyQuota)) calculatedSafetyQuota = 100;
     calculatedSafetyQuota = Math.max(0, Math.min(100, calculatedSafetyQuota));
 
+    // 2. Segmented Linear Interpolation: Blend discrete server steps with continuous local session consumption
+    const sessionTokensUsed = sessionCumInput + sessionCumOutput;
+    const liveQuotaDenominator = 1000000; // 1M tokens denominator to make live quota highly responsive and visible
+    const sessionConsumedPercent = (sessionTokensUsed / liveQuotaDenominator) * 100;
+
+    // Pure server-driven quota mapping combined with local 5-hour sliding window for safety
     if (serverQuotaPercent !== null) {
-      if (serverQuotaPercent < calculatedSafetyQuota) {
-        calculatedSafetyQuota = serverQuotaPercent;
+      const prevServerQuota = sessionState.last_server_quota !== undefined ? sessionState.last_server_quota : serverQuotaPercent;
+      
+      // If a genuine server quota change/update occurs, reset session accumulators to align with the new server baseline
+      if (serverQuotaPercent !== prevServerQuota) {
+        sessionState.cumulative_input = 0;
+        sessionState.cumulative_output = 0;
+        sessionState.cumulative_cache = 0;
+        sessionState.accumulated_cache_read_tokens = 0;
+        sessionState.display_input = 0;
+        sessionState.display_output = 0;
+        sessionState.starting_quota = serverQuotaPercent;
+        sessionState.last_live_quota = serverQuotaPercent;
       }
+      
+      sessionState.last_server_quota = serverQuotaPercent;
+      
+      const baseStarting = (sessionState.starting_quota !== undefined) ? sessionState.starting_quota : serverQuotaPercent;
+      const targetLive = Math.max(0, Math.min(baseStarting, baseStarting - sessionConsumedPercent));
+      
+      // Monotonic guarantee: liveQuotaPercent must NEVER jump up (+) during active session calibration unless serverQuotaPercent increases
+      if (sessionState.last_live_quota !== undefined && targetLive > sessionState.last_live_quota && serverQuotaPercent <= prevServerQuota) {
+        liveQuotaPercent = sessionState.last_live_quota;
+      } else {
+        liveQuotaPercent = targetLive;
+      }
+      
+      liveQuotaPercent = Math.min(liveQuotaPercent, calculatedSafetyQuota);
+      sessionState.last_live_quota = liveQuotaPercent;
+      baseQuotaPercent = serverQuotaPercent; // Right side shows the actual ground-truth server quota
+    } else {
+      // Offline fallback: use rolling 5-hour sliding window estimation
+      liveQuotaPercent = calculatedSafetyQuota;
+      if (sessionState.last_live_quota !== undefined) {
+        liveQuotaPercent = Math.min(liveQuotaPercent, sessionState.last_live_quota);
+      }
+      const calibratedQuota = (sessionState.starting_quota !== undefined) ? sessionState.starting_quota : 100;
+      baseQuotaPercent = Math.max(calibratedQuota, liveQuotaPercent);
+      sessionState.last_live_quota = liveQuotaPercent;
     }
 
-    // 2. Immediate 1-minute Rate Limit Quota (RPM/TPM bottleneck)
-    const tpmUsedPercent = (oneMinTotalTokens / limits.tpm) * 100;
-    const tpmRemainingPercent = Math.max(0, 100 - tpmUsedPercent);
-
-    const rpmUsedPercent = (oneMinRequests / limits.rpm) * 100;
-    const rpmRemainingPercent = Math.max(0, 100 - rpmUsedPercent);
-    const minuteQuotaPercent = Math.min(tpmRemainingPercent, rpmRemainingPercent);
-
-    // The final live quota tracks the strictly monotonic-decreasing long-term safety quota
-    liveQuotaPercent = calculatedSafetyQuota;
-    
-    // For backwards compatibility and UI display logic: allow base quota to recover
-    const calibratedQuota = (sessionState.starting_quota !== undefined) ? sessionState.starting_quota : 100;
-    baseQuotaPercent = Math.max(calibratedQuota, liveQuotaPercent);
-
-    // Save state again after history filter
-    try {
-      fs.writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8');
-    } catch (err) {
-      // Ignored
-    }
+    // Save state again after history filter (deferred)
+    stateNeedsSave = true;
 
     // 5. Calculate precise remaining time using fetched ground-truth resetTime if available
     if (realQuota !== null && realQuota.resetTime) {
@@ -1014,6 +1119,7 @@ process.stdin.on('end', async () => {
 
   const planTier = data.plan_tier || 'Google AI Pro';
   const compactPlan = planTier.replace(/Google\s+/gi, '');
+  const hideAccountInfo = (process.env.AGY_CLI_HIDE_ACCOUNT_INFO === 'true' || process.env.AGY_CLI_HIDE_ACCOUNT_INFO === '1');
 
   // Subagents active state glowing orange color mapping
   const subColor = subagentCount > 0 ? t.activeSub : t.subagents;
@@ -1034,8 +1140,10 @@ process.stdin.on('end', async () => {
   const tOut   = `${t.label}Out:${reset}${t.value}${formatToken(sessionCumOutput, true)}${reset} ${t.divider}(+${formatToken(currentOutput, true)} / 5h:${formatToken(globalCumOutput, true)})${reset}`;
   const tCache = `${t.label}Cache:${reset}${t.value}${formatToken(sessionCumCache, true)}${reset} ${t.divider}(+${formatToken(cacheHit, true)} / 5h:${formatToken(globalCumCache, true)})${reset}`;
   
-  // Context Utilization Only (Removed dynamic progress bar and Ctx Rem)
-  const tCtx   = `🧠 ${t.label}Ctx:${reset} ${realCtxColor}${formatToken(realContextUsed, true)}/${formatToken(totalWindow, true)} (${realContextUsedPercent.toFixed(1)}%)${reset}`;
+  // Context Utilization & exceeds 200k warning
+  const exceeds200k = data.exceeds_200k_tokens === true;
+  const exceedWarning = exceeds200k ? ` ⚠️ ${t.crit}>200k!${reset}` : '';
+  const tCtx   = `🧠 ${t.label}Ctx:${reset} ${realCtxColor}${formatToken(realContextUsed, true)}/${formatToken(totalWindow, true)} (${realContextUsedPercent.toFixed(1)}%)${exceedWarning}${reset}`;
 
   // ── 8. Responsive Layout (Three-Line Dashboard with Reorganized Splits) ──
   const termWidth = data.terminal_width || process.stdout.columns || 120;
@@ -1043,14 +1151,27 @@ process.stdin.on('end', async () => {
   let line2 = '';
   let line3 = '';
 
+  const isSandbox = data.sandbox && data.sandbox.enabled === true;
+  const sandboxStatus = isSandbox ? ` 🛡️ ${t.warn}Sandbox${reset}` : ` 🔓 ${t.ok}Native${reset}`;
+  const sandboxStatusIcon = isSandbox ? ` 🛡️` : '';
+
+  const hasRealQuota = realQuota !== null;
+  const syncIndicator = hasRealQuota ? `${t.ok}●${reset}` : `${t.warn}○${reset}`;
+
+  const quotaDisplayStr = `${liveQuotaPercent.toFixed(1)}%/${baseQuotaPercent.toFixed(1)}%`;
+  const rstDisplayStr = timeRemainingStr;
+
   if (termWidth >= 120) {
     // Line 1: State & Plan Tier (Left) <---> Task Progress (Right)
-    const l1Left = `${stateEmoji} ${t.state}${stateLabel}${reset} ${t.divider}[${reset}${t.tasks}${planTier}${reset}${t.divider}]${reset}`;
+    const l1Left = hideAccountInfo 
+      ? `${stateEmoji} ${t.state}${stateLabel}${reset}${sandboxStatus}` 
+      : `${stateEmoji} ${t.state}${stateLabel}${reset} ${t.divider}[${reset}${t.tasks}${planTier}${reset}${t.divider}]${reset}${sandboxStatus}`;
     const l1Right = [pieceSubagents, pieceTasks, pieceArtifacts, pieceProgress].join(` ${pStr} `);
     line1 = renderSplitLine(l1Left, l1Right, termWidth);
 
-    // Line 2: Model Name & Live Quota (Left) <---> Cost Statistics (Right)
-    const l2Left = `🤖 [${t.model}${modelName}${reset} ${t.divider}|${reset} ⚡ ${quotaColor}Quota:${liveQuotaPercent.toFixed(1)}%/${baseQuotaPercent.toFixed(1)}%${reset} ${t.divider}(Reset: ${timeRemainingStr})${reset}]`;
+    // Line 2: Model Name & CLI Version & Live Quota (Left) <---> Cost Statistics (Right)
+    const cliVersion = data.version ? ` | v${data.version}` : '';
+    const l2Left = `🤖 [${t.model}${modelName}${reset}${t.divider}${cliVersion} |${reset} ${syncIndicator} ${quotaColor}Remaining:${quotaDisplayStr}${reset} ${t.divider}(Reset: ${rstDisplayStr})${reset}]`;
     const l2Right = `💵 ${formattedCostWide}`;
     line2 = renderSplitLine(l2Left, l2Right, termWidth);
 
@@ -1061,12 +1182,14 @@ process.stdin.on('end', async () => {
 
   } else if (termWidth >= 95) {
     // Line 1: State & Compact Plan (Left) <---> Compact Progress (Right)
-    const l1Left = `${stateEmoji} ${t.state}${stateLabel}${reset} ${t.divider}[${reset}${t.tasks}${compactPlan}${reset}${t.divider}]${reset}`;
+    const l1Left = hideAccountInfo 
+      ? `${stateEmoji} ${t.state}${stateLabel}${reset}${sandboxStatusIcon}` 
+      : `${stateEmoji} ${t.state}${stateLabel}${reset} ${t.divider}[${reset}${t.tasks}${compactPlan}${reset}${t.divider}]${reset}${sandboxStatusIcon}`;
     const l1Right = [pieceSubMedium, pieceTskMedium, pieceArtMedium, piecePrgMedium].join(` ${pStr} `);
     line1 = renderSplitLine(l1Left, l1Right, termWidth);
 
     // Line 2: Model Name & Live Quota (Left) <---> Medium Cost (Right)
-    const l2Left = `🤖 [${t.model}${modelName}${reset} ${t.divider}|${reset} ⚡ ${quotaColor}Q:${liveQuotaPercent.toFixed(1)}%/${baseQuotaPercent.toFixed(1)}%${reset} ${t.divider}(Rst: ${timeRemainingStr})${reset}]`;
+    const l2Left = `🤖 [${t.model}${modelName}${reset} ${t.divider}|${reset} ${syncIndicator} ${quotaColor}Rem:${quotaDisplayStr}${reset} ${t.divider}(Rst: ${rstDisplayStr})${reset}]`;
     const l2Right = `💵 ${formattedCostMed}`;
     line2 = renderSplitLine(l2Left, l2Right, termWidth);
 
@@ -1074,7 +1197,7 @@ process.stdin.on('end', async () => {
     const compactIn  = `${t.label}In:${reset}${t.value}${formatToken(sessionCumInput, true)}${reset} ${t.divider}(5h:${formatToken(globalCumInput, true)})${reset}`;
     const compactOut = `${t.label}Out:${reset}${t.value}${formatToken(sessionCumOutput, true)}${reset} ${t.divider}(5h:${formatToken(globalCumOutput, true)})${reset}`;
     const compactC   = `${t.label}Cache:${reset}${t.value}${formatToken(sessionCumCache, true)}${reset} ${t.divider}(5h:${formatToken(globalCumCache, true)})${reset}`;
-    const compactCtx = `🧠 ${t.label}Ctx:${reset}${realCtxColor}${realContextUsedPercent.toFixed(0)}%${reset}`;
+    const compactCtx = `🧠 ${t.label}Ctx:${reset}${realCtxColor}${realContextUsedPercent.toFixed(0)}%${exceedWarning}${reset}`;
 
     const l3Left = [`📥 ${compactIn}`, `📤 ${compactOut}`, `⚡ ${compactC}`].join(` ${pStr} `);
     const l3Right = compactCtx;
@@ -1082,17 +1205,25 @@ process.stdin.on('end', async () => {
 
   } else {
     // Narrow Layout: Reorganized alignment
-    const l1Left = `${stateEmoji} ${t.state}${stateLabel.substring(0, 7)}${reset} ${t.divider}[${reset}${t.tasks}${compactPlan.substring(0, 8)}${reset}${t.divider}]${reset}`;
+    const l1Left = hideAccountInfo 
+      ? `${stateEmoji} ${t.state}${stateLabel.substring(0, 7)}${reset}${sandboxStatusIcon}` 
+      : `${stateEmoji} ${t.state}${stateLabel.substring(0, 7)}${reset} ${t.divider}[${reset}${t.tasks}${compactPlan.substring(0, 8)}${reset}${t.divider}]${reset}${sandboxStatusIcon}`;
     const l1Right = [`⏳${subColor}${subagentCount}${reset}`, `⚙️${t.value}${taskCount}${reset}`, `🎯${t.progress}${progress}%${reset}`].join(` ${pStr} `);
     line1 = renderSplitLine(l1Left, l1Right, termWidth);
 
-    const l2Left = `🤖 [${t.model}${modelName.substring(0, 10)}${reset} ${t.divider}|${reset}⚡${quotaColor}${liveQuotaPercent.toFixed(1)}%/${baseQuotaPercent.toFixed(1)}%${reset} ${t.divider}(${timeRemainingStr})${reset}]`;
+    const l2Left = `🤖 [${t.model}${modelName.substring(0, 10)}${reset} ${t.divider}|${reset}${syncIndicator} ${quotaColor}${quotaDisplayStr}${reset} ${t.divider}(${rstDisplayStr})${reset}]`;
     const l2Right = `💵 ${formattedCostNarr}`;
     line2 = renderSplitLine(l2Left, l2Right, termWidth);
 
     const l3Left = [`📥${t.value}${formatToken(sessionCumInput, true)}${reset}`, `📤${t.value}${formatToken(sessionCumOutput, true)}${reset}`, `⚡${t.value}${formatToken(sessionCumCache, true)}${reset}`].join(` ${pStr} `);
-    const l3Right = `🧠${realCtxColor}${realContextUsedPercent.toFixed(0)}%${reset}`;
+    const l3Right = `🧠${realCtxColor}${realContextUsedPercent.toFixed(0)}%${exceedWarning}${reset}`;
     line3 = renderSplitLine(l3Left, l3Right, termWidth);
+  }
+
+  if (stateNeedsSave) {
+    try {
+      fs.writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8');
+    } catch (err) {}
   }
 
   process.stdout.write(line1 + '\n' + line2 + '\n' + line3 + '\n');

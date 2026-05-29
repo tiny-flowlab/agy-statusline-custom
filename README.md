@@ -7,7 +7,7 @@
 [![Author: Tiny](https://img.shields.io/badge/Author-Tiny-00f0ff?style=for-the-badge&logo=visual-studio-code)](https://tiny-flowlab.com)
 [![Website: tiny-flowlab.com](https://img.shields.io/badge/Website-tiny--flowlab.com-10b981?style=for-the-badge&logo=google-chrome)](https://tiny-flowlab.com)
 [![Antigravity: Plugin](https://img.shields.io/badge/Antigravity-Plugin-8b5cf6?style=for-the-badge&logo=terminal)](https://github.com/antigravity)
-[![Version](https://img.shields.io/badge/Version-0.4.0-3b82f6?style=for-the-badge)](https://github.com/tiny-flowlab/agy-statusline-custom)
+[![Version](https://img.shields.io/badge/Version-0.5.0-3b82f6?style=for-the-badge)](https://github.com/tiny-flowlab/agy-statusline-custom)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=for-the-badge)](LICENSE)
 
 </div>
@@ -184,6 +184,13 @@ agy-status-line/
 ---
 
 ## 📝 Changelog
+
+### v0.5.0
+- **Language Server Quota Syncing (`GetUserStatus`)** — Upgraded backend quota syncing from high-latency remote HTTP endpoints to the high-performance local Antigravity Language Server API (`GetUserStatus`). This removes OAuth file dependencies, reduces latency, and enhances connection robustness.
+- **Dynamic Model Configuration Mapping** — Automatically maps multiple model variants (e.g. `flash`, `pro`, `sonnet`, `opus`, `gpt`) to their respective quota limits directly from LS.
+- **Advanced CLI Arguments** — Integrated CLI flags (`--version` / `-v`, `--help` / `-h`) and direct commands (`--fetch-quota <model> [project] [session]`) for independent execution and manual caching.
+- **Security & Warning Badges** — Adds an explicit `🛡️ Sandbox` or `🔓 Native` security indicator, active sync indicators (`●` / `○`), and a high-priority context warning badge (`⚠️ >200k!`) when exceeding critical token boundaries.
+- **Account Info Hiding** — Supports the `AGY_CLI_HIDE_ACCOUNT_INFO` environment setting to automatically conceal sensitive plan/account tier details in shared screens or demos.
 
 ### v0.4.0
 - **Ground-Truth Server Quota Syncing (Preview / Experimental)** — Connects directly to the Google Cloud/API backend on `agy` session launch, fetching the actual usage statistics and ground-truth remaining quota/reset timing for perfect alignment. *(Preview/Test Feature)*
@@ -374,6 +381,13 @@ agy-status-line/
 ---
 
 ## 📝 업데이트 내역 (Changelog)
+
+### v0.5.0
+- **로컬 랭귀지 서버 쿼터 동기화 (`GetUserStatus`)** — 기존의 구글 클라우드 원격 API 호출 방식에서 로컬에서 동작하는 고성능 Antigravity Language Server API (`GetUserStatus`) 호출 방식으로 전면 업그레이드했습니다. 이를 통해 로컬 OAuth 인증 파일에 대한 의존도를 배제하여 보안성과 속도, 연동의 견고함을 극대화했습니다.
+- **동적 모델 설정 매핑 지원** — `flash`, `pro`, `sonnet`, `opus`, `gpt` 등 다양한 모델 계열에 대하여 언어 서버가 반환하는 세부 설정 데이터를 기반으로 쿼터 한도와 가용성을 자동으로 정밀 파싱하고 일치시킵니다.
+- **진보된 CLI 옵션 및 도구 명령어 탑재** — 독립 실행을 위한 CLI 옵션 (`--version` / `-v`, `--help` / `-h`) 및 CLI에서 직접 쿼터 데이터를 조회하고 캐시할 수 있는 `--fetch-quota <model> [project] [session]` 도구 모드를 도입했습니다.
+- **보안 및 환경 알림 배지 추가** — 현재 CLI 실행 환경의 샌드박스 여부(`🛡️ Sandbox` 또는 `🔓 Native`)를 실시간 감지하여 표기하고, 활성 동기화 여부 상태(`●` / `○`) 및 토큰 임계값 초과 경고 배지(`⚠️ >200k!`)를 추가했습니다.
+- **계정 정보 마스킹 기능** — 화면 공유 또는 데모 환경 시 민감한 플랜 및 계정 정보 노출을 방지하기 위해 `AGY_CLI_HIDE_ACCOUNT_INFO` 환경 설정에 맞춰 세부 요금을 가리고 보호할 수 있는 안전 모드를 도입했습니다.
 
 ### v0.4.0
 - **로그인 시 실시간 서버 쿼터 동기화 (프리뷰 / 테스트 기능)** — `agy` 세션을 시작할 때 구글 클라우드/API 백엔드 서버로부터 실제 사용 수치 및 ground-truth 리셋 카운트다운을 즉시 조회 및 동기화하여 완벽한 상태를 복원합니다. *(프리뷰 및 테스트 목적으로 실험 지원)*
