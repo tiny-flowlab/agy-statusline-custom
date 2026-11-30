@@ -2,6 +2,7 @@
 # Contains personal usage data (token counts, timestamps).
 # Auto-created on first run from session_state.example.json structure.
 session_state.json
+*.tmp
 
 # ── Local Cache & Session Files ────────────────────────────────────────────
 .antigravitycli/

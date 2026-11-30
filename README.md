@@ -1,13 +1,13 @@
 # 🚀 agy-status-line
 
-> A premium, ultra-responsive 3-line terminal status bar plugin for **Antigravity CLI**, meticulously engineered by **Tiny** ([tiny-flowlab.com](https://tiny-flowlab.com)). Delivers real-time Gemini usage analytics, 5-hour rolling cost tracking, active subagent telemetry, and context window visualization in a gorgeous, split-justified ANSI-colored dashboard.
+> A slim, ultra-responsive 2-line terminal status bar plugin redesigned for **Antigravity CLI v1.5.20**, engineered by **Tiny** ([tiny-flowlab.com](https://tiny-flowlab.com)). Displays real-time 5-hour & weekly remaining quotas with dual reset countdowns, execution mode (`Auto` / `Plan` / `Accept-Edits`), billing plan, authoritative `transcript.jsonl` token & cache hit rate metrics, and live context utilization in a split-justified ANSI dashboard.
 
 <div align="center">
 
 [![Author: Tiny](https://img.shields.io/badge/Author-Tiny-00f0ff?style=for-the-badge&logo=visual-studio-code)](https://tiny-flowlab.com)
 [![Website: tiny-flowlab.com](https://img.shields.io/badge/Website-tiny--flowlab.com-10b981?style=for-the-badge&logo=google-chrome)](https://tiny-flowlab.com)
 [![Antigravity: Plugin](https://img.shields.io/badge/Antigravity-Plugin-8b5cf6?style=for-the-badge&logo=terminal)](https://github.com/antigravity)
-[![Version](https://img.shields.io/badge/Version-0.5.0-3b82f6?style=for-the-badge)](https://github.com/tiny-flowlab/agy-statusline-custom)
+[![Version](https://img.shields.io/badge/Version-0.7.0-3b82f6?style=for-the-badge)](https://github.com/tiny-flowlab/agy-statusline-custom)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=for-the-badge)](LICENSE)
 
 </div>
@@ -26,30 +26,24 @@
 
 ## ✨ Features
 
-- **3-Line Executive Dashboard** — Organized layout split logically across agent action status, model/cost details, and token consumption statistics.
-- **5-Hour Sliding Window Cost Tracker** — Persists and aggregates your token usage metrics across a rolling 5-hour window, mimicking Google Gemini's actual quota boundaries.
-- **New Session Auto-Reset** — Automatically resets global cumulative costs to `$0.00` whenever you launch a fresh Antigravity session (`agy` execution).
-- **Diagnostics Doctor Tool (`doctor.js`)** — An interactive, beautiful ANSI-colored health inspector checking script paths, configuration sanity, and permissions.
-- **Multi-Session Isolation** — Sessions are uniquely tracked via UUIDs, preventing cost or token double-counting when multi-tasking.
-- **Active Subagent Telemetry** — Live monitors and counts running subagents by parsing conversation transcripts.
-- **Task.md Sync** — Computes and renders real-time progress checklist percentages directly onto the status bar.
-- **Context Utilization Dial** — Visualizes total input/output vs. absolute context limit with dynamic amber/red alert thresholds.
-- **Ground-Truth Server Quota Syncing (Preview / Experimental)** — Automatically fetches your actual remaining usage/quota values and ground-truth reset timestamps from the Google Cloud/API backend upon launching `agy`, ensuring perfect state synchronization. *(Note: This is a preview/experimental feature).*
-- **Live Quota & Reset Tracker** — Estimates real-time remaining API quota (combining 5-hour rolling windows & 1-minute RPM/TPM rate limits) and displays precise countdowns to reset times directly on the status bar.
-- **4 Custom Themes** — `aurora` (DeepMind default), `cyberpunk`, `classic`, and `minimal`.
+- **Slim 2-Line Responsive Dashboard** — Cleanly split across Wide (`>=132` cols), Medium (`95–131` cols), and Narrow (`<95` cols) layouts with zero line overflow.
+- **Ground-Truth 5h & Weekly Remaining Quotas + Dual Resets** — Reads `data.quota` directly from Antigravity CLI `v1.5.20` `stdin` (`gemini-5h` / `gemini-weekly` / `3p-*`) and shows independent warning colors (`>=50%` green, `<50%` amber, `<20%` red) plus both reset countdowns (`4h 15m`, `2d 18h`).
+- **Execution Mode & Plan Visibility** — Displays live `cycle_mode` (`[Auto]`, `[Plan]`, `[Accept-Edits]`, `[Default]`), `agent_state` (`⚡ Working`, `🔧 Tool`, `💤 Idle`, etc.), sandbox mode (`🔓 Native` / `🛡️ Sandbox`), and always-visible plan tier (`[Google AI Pro]`).
+- **Authoritative Token & Cache Hit Rate (`transcript.jsonl`)** — Scans `transcript.jsonl` in a single pass to sum session uncached `In`, `In(cache)`, `Out`, and exact cache hit rate (`Hit % = cache_read / (in_uncached + cache_read) * 100`) without double-counting.
+- **Accurate Current Prompt Context (`Context`)** — Uses the latest prompt step size (`lastContextTokens`, with `context_window.used_percentage` fallback) instead of cumulative session totals, complete with the `⚠️ >200k!` long-context alert and bottom-right CLI version (`v1.5.20`).
+- **Diagnostics Doctor Tool (`doctor.js`) & 4 ANSI Themes** — Interactive health checker plus `aurora` (default), `cyberpunk`, `classic`, and `minimal` themes.
 
 ---
 
 ## 📸 Terminal Preview
 
-```
-🧠 Thinking [Google AI Enterprise]          ⏳ Subagents: 0 | ⚙️ Tasks: 0 | 🎨 Art: 4 | 🎯 Progress: 80%
-🤖 [Gemini 2.5 Flash | ⚡ Quota:92.4%/100.0% (Reset: 4h 53m)] 💵 $1.18 (5h: $7.28 [4h 53m left])
-📥 In:120.5k (+5.2k / 5h:938k) | 📤 Out:45k (+1.2k / 5h:578k) | ⚡ Cache:50k (+50k / 5h:4.5M)    🧠 Ctx: 165.5k/2.1M (7.9%)
+```text
+🔧 Tool [Accept-Edits] [Google AI Pro] 🔓 Native | 🤖 Orchestrator (Neon)      ● Remain: 79.6%(5h, 4h 15m) / 11.1%(w, 2d 18h)
+📥 In:1.3M | ⚡ In(cache):7.2M (Hit 84.8%) | 📤 Out:113.4k                     🧠 Context: 235.8k/1M (22.5%) ⚠️ >200k! | v1.5.20
 ```
 
 > [!NOTE]
-> ANSI escape codes will render this in vibrant colors inside your active shell. The preview above is a plain text representation.
+> ANSI escape codes render this with independent quota colors and theme styling inside your active terminal. The preview above is plain text.
 
 ---
 
@@ -134,16 +128,14 @@ node doctor.js
 
 ---
 
-## 📊 Rolling 5-Hour Billing Rates
+## 📊 v1.5.20 Metrics & Cache Hit Rate
 
-Gemini API usage operates on a rolling 5-hour cycle. The cost tracker references dynamic pricing rates based on model classifications and context windows:
-
-| Gemini Model Family | Input Rate (per 1M) | Output Rate (per 1M) | Cache Read Rate (per 1M) |
-| :--- | :--- | :--- | :--- |
-| **Gemini 3.5 Flash** | $1.50 | $9.00 | $0.15 |
-| **Gemini 3.1 Pro** *(Context ≤ 200k)* | $2.00 | $12.00 | $0.20 |
-| **Gemini 3.1 Pro** *(Context > 200k)* | $4.00 | $18.00 | $0.40 |
-| **Gemini 3.1 Flash** | $0.25 | $1.50 | $0.025 |
+| Metric | Formula / Data Source | Behavior |
+| :--- | :--- | :--- |
+| **Remain % (5h / w)** | `data.quota[bucket].remaining_fraction * 100` | Independently colored (`>=50%` green, `<50%` amber, `<20%` red) with dual reset timers |
+| **In / In(cache) / Out** | Single-pass sum over `transcript.jsonl` model steps | Authoritative session totals (`stdin` fallback if transcript missing) |
+| **Hit %** | `cache_read / (in_uncached + cache_read) * 100` | Placed next to `In(cache)` (`>=70%` green, `>=30%` amber, `<30%` red) |
+| **Context** | Latest prompt `input + cache_read + cache_creation` | Shows actual prompt occupancy vs. window size + `⚠️ >200k!` warning |
 
 ---
 
@@ -166,7 +158,7 @@ DEBUG=1 node status_line.js < stdin.log
 
 ```
 agy-status-line/
-├── status_line.js              # Core status renderer
+├── status_line.js              # Core status renderer (Entry point)
 ├── install.js                  # Automated backup & hook injector
 ├── doctor.js                   # Interactive health examiner
 ├── plugin.json                 # Plugin meta specs (Author: Tiny)
@@ -174,18 +166,55 @@ agy-status-line/
 ├── LICENSE                     # MIT License
 ├── README.md                   # This bilingual manual
 ├── .gitignore
+├── lib/                        # Modular core status line helper libraries
+│   ├── activity.js             # Telemetry parsing & process activity
+│   ├── calibration.js          # Sliding log sync & calibration
+│   ├── model_config.js         # Pricing structures & model rate limits
+│   ├── quota.js                # Language server async fetch daemon
+│   ├── render_status.js        # Split responsive layout engine
+│   ├── render_utils.js         # ANSI formatting & value truncators
+│   ├── state.js                # Pristine configurations & safe atomic writes
+│   └── themes.js               # CLI theme mapping & emojis
 ├── commands/
-│   └── status.md               # Slash command integration
+│   ├── status.md               # Slash command integration
+│   └── refresh.md              # Cache refreshing instruction command
 └── skills/
-    └── status_line_plugin/
-        └── SKILL.md            # Actionable skill for CLI context
+    ├── status_line_plugin/
+    │   └── SKILL.md            # Actionable status line skill for CLI context
+    └── status-line-refresh/
+        ├── SKILL.md            # Utility cache invalidation skill
+        └── scripts/
+            └── refresh.js      # Status bar cache busting execution script
 ```
+
+---
+
+## 🔄 Cache Management & Forced Synchronization
+
+The plugin operates on an active 30-second background cache to ensure zero latency impact on standard CLI outputs. If you ever wish to manually flush the session caches and trigger an immediate live query from the server, run the refresh script:
+
+```bash
+node skills/status-line-refresh/scripts/refresh.js
+```
+
+You can also use the `/sync` slash command or trigger the `status-line-refresh` skill inside your active agent sessions to calibrate sliding baseline percentages.
 
 ---
 
 ## 📝 Changelog
 
+### v0.7.0 (Antigravity CLI v1.5.20 Revamp)
+- **Slim 2-Line Dashboard for `agy v1.5.20`** — Redesigned around native `stdin` telemetry (`data.quota`, `cycle_mode`, `agent_state`) and `transcript.jsonl` step logs, supporting Wide (`>=132`), Medium (`95–131`), and Narrow (`<95`) widths cleanly.
+- **Execution Mode & Always-Visible Plan Tier** — Added live `cycle_mode` badges (`Auto`, `Plan`, `Accept-Edits`, `Default`) and ensured `plan_tier` remains visible even when `AGY_CLI_HIDE_ACCOUNT_INFO=1` is set.
+- **Ground-Truth Quotas & Dual Reset Countdowns** — Displays exact 5h and weekly remaining percentages with independent per-bucket warning colors and both reset timers (filtering out unused `1970-01-01` epoch resets).
+- **Cleaned Up & Fixed Legacy Defects**:
+  - Removed dead Line-1 metrics (`Subagents`, `Tasks`, `Art`, `Progress`) that always rendered `0` on modern CLI sessions, and eliminated per-render `ps` process-scanning overhead.
+  - Removed inaccurate 1M-token linear quota interpolation and hardcoded virtual `$` API cost estimation (which mismatched newer models such as `Orchestrator (Neon)` and were redundant on flat-rate plans).
+  - Fixed context window calculation to track actual current prompt size instead of cumulative session tokens, and fixed cache token double-counting via single-pass `transcript.jsonl` aggregation.
+  - Added Cache Hit Rate (`Hit %`) right beside `In(cache)`, renamed `Ctx` to `Context`, and moved CLI version (`v1.5.20`) to the bottom-right corner.
+
 ### v0.5.0
+- **Codebase Modularization & Refactoring** — Extracted and decoupled the monolithic `status_line.js` into clean, domain-specific helper modules under the `lib/` directory, improving maintainability, error-handling boundaries, and robustness.
 - **Language Server Quota Syncing (`GetUserStatus`)** — Upgraded backend quota syncing from high-latency remote HTTP endpoints to the high-performance local Antigravity Language Server API (`GetUserStatus`). This removes OAuth file dependencies, reduces latency, and enhances connection robustness.
 - **Dynamic Model Configuration Mapping** — Automatically maps multiple model variants (e.g. `flash`, `pro`, `sonnet`, `opus`, `gpt`) to their respective quota limits directly from LS.
 - **Advanced CLI Arguments** — Integrated CLI flags (`--version` / `-v`, `--help` / `-h`) and direct commands (`--fetch-quota <model> [project] [session]`) for independent execution and manual caching.
@@ -224,30 +253,24 @@ agy-status-line/
 
 ## ✨ 주요 기능
 
-- **프리미엄 3줄 대시보드** — 에이전트 상태, 제미나이 모델/비용 모니터링, 실시간 토큰 소모 분석을 3줄로 분할하여 양끝 정렬(Split-Justified)로 깔끔하게 렌더링합니다.
-- **5시간 실시간 슬라이딩 윈도우 비용 추적** — Google Gemini의 실제 쿼터 정책에 맞추어 "현재 기준 최근 5시간" 이내의 토큰 소비 데이터를 디스크 기반으로 누적하고 동적으로 필터링하여 노출합니다.
-- **새 세션 자동 초기화** — 새로운 터미널 창을 열어 `agy`를 구동할 때마다 글로벌 누적 비용 데이터를 깨끗하게 `$0.00`으로 자동 리셋해 줍니다.
-- **환경 자가 진단 도구 (`doctor.js`)** — 설치 후 연동 상태, 스크립트 절대 경로, 디렉토리 권한, 터미널 색상 지원 여부를 한눈에 확인할 수 있는 고급 컬러 진단 도구입니다.
-- **다중 세션 고유 격리** — 세션 고유 UUID 기반으로 설계되어 여러 세션을 동시에 띄워도 비용이나 토큰이 중복 집계되지 않습니다.
-- **서브에이전트 텔레메트리** — 실시간 백그라운드에서 가동 중인 서브에이전트 개수를 실시간 파싱하여 표기합니다.
-- **Task.md 진행률 동기화** — 작업 디렉토리의 `task.md` 할 일 목록 완수 비율(%)을 실시간 계산하여 출력합니다.
-- **컨텍스트 위젯** — 전체 사용 토큰량 대 컨텍스트 한계 용량을 동적 경고 임계치(황색/적색)와 함께 비율로 시각화합니다.
-- **로그인 시 실시간 서버 쿼터 동기화 (프리뷰 / 테스트 기능)** — `agy` 세션을 실행하고 구동할 때 백엔드 서버 및 API로부터 실제 잔여 사용량(usage) 및 리셋 대기 시간 실 수치를 동적으로 패치하여 상태바 데이터를 오차 없이 실시간 동기화합니다. *(참고: 본 기능은 프리뷰 및 테스트 목적의 실험적 기능입니다).*
-- **실시간 잔여 쿼터 및 리셋 카운트다운** — 최근 5시간 누적 토큰 소비 데이터 및 1분당 RPM/TPM 처리 한도를 실시간 종합 분석하여 잔여 사용 쿼터 비율 및 리셋까지의 남은 대기 시간을 표기합니다.
-- **4가지 프리미엄 디자인 테마** — `aurora` (기본값), `cyberpunk`, `classic`, `minimal`을 제공합니다.
+- **슬림 2줄 반응형 대시보드** — 터미널 너비(Wide `>=132`, Medium `95–131`, Narrow `<95`)에 맞춰 줄 넘침 없이 깔끔하게 양끝 정렬(Split-Justified)로 렌더링합니다.
+- **실시간 5시간 / 주간 잔여 쿼터 & 듀얼 리셋 카운트다운** — Antigravity CLI `v1.5.20` `stdin`의 `data.quota` 실수치를 그대로 읽어 5h·주간 잔여 비율을 각각의 위험도 색상(`>=50%` 초록, `<50%` 주황, `<20%` 빨강)으로 표시하고 두 리셋 남은 시간을 모두 보여줍니다.
+- **실행 모드(`cycle_mode`) 및 플랜명 상시 표시** — `[Auto]`, `[Plan]`, `[Accept-Edits]`, `[Default]` 모드와 에이전트 상태(`⚡ Working`, `🔧 Tool`, `💤 Idle` 등), 샌드박스(`🔓 Native` / `🛡️ Sandbox`), 플랜명(`[Google AI Pro]`)을 항상 표시합니다.
+- **`transcript.jsonl` 기반 정확한 토큰 & 캐시 히트율** — 단일 패스로 `transcript.jsonl`의 실제 모델 호출 스텝을 합산하여 `In`(비캐시), `In(cache)` + 캐시 적중률(`Hit %`), `Out`을 중복 가산 없이 정확하게 출력합니다.
+- **정확한 현재 프롬프트 컨텍스트 (`Context`)** — 세션 누적치가 아닌 최신 프롬프트 점유량을 기준으로 `Context` 사용량을 계산하며, `⚠️ >200k!` 경고 배지와 우측 하단 CLI 버전(`v1.5.20`)을 함께 표시합니다.
+- **환경 자가 진단(`doctor.js`) & 4가지 디자인 테마** — `aurora`(기본값), `cyberpunk`, `classic`, `minimal`을 지원합니다.
 
 ---
 
 ## 📸 터미널 화면 예시
 
-```
-🧠 Thinking [Google AI Enterprise]          ⏳ Subagents: 0 | ⚙️ Tasks: 0 | 🎨 Art: 4 | 🎯 Progress: 80%
-🤖 [Gemini 2.5 Flash | ⚡ Quota:92.4%/100.0% (Reset: 4h 53m)] 💵 $1.18 (5h: $7.28 [4h 53m left])
-📥 In:120.5k (+5.2k / 5h:938k) | 📤 Out:45k (+1.2k / 5h:578k) | ⚡ Cache:50k (+50k / 5h:4.5M)    🧠 Ctx: 165.5k/2.1M (7.9%)
+```text
+🔧 Tool [Accept-Edits] [Google AI Pro] 🔓 Native | 🤖 Orchestrator (Neon)      ● Remain: 79.6%(5h, 4h 15m) / 11.1%(w, 2d 18h)
+📥 In:1.3M | ⚡ In(cache):7.2M (Hit 84.8%) | 📤 Out:113.4k                     🧠 Context: 235.8k/1M (22.5%) ⚠️ >200k! | v1.5.20
 ```
 
 > [!NOTE]
-> 실제 터미널 환경에서는 ANSI 이스케이프 코드를 활용한 수려한 색상으로 렌더링됩니다. 위 텍스트는 간략한 프리뷰 예시입니다.
+> 실제 터미널 환경에서는 5h/주간 잔여량별 개별 경고 색상과 테마 컬러가 적용됩니다. 위 예시는 일반 텍스트 표현입니다.
 
 ---
 
@@ -295,7 +318,7 @@ node doctor.js
 ```
 
 ### 4. 새로운 세션 실행
-`agy` 에이전트 세션을 구동해 보세요. 매 단계마다 터미널 하단에 아름답게 정돈된 3줄 상태창을 감상하실 수 있습니다!
+`agy` 에이전트 세션을 구동해 보세요. 매 단계마다 터미널 하단에 깔끔하게 정돈된 2줄 상태바가 바로 표시됩니다!
 
 ---
 
@@ -331,16 +354,14 @@ node doctor.js
 
 ---
 
-## 📊 5시간 슬라이딩 윈도우 비용 정책
+## 📊 v1.5.20 지표 및 캐시 적중률 산출 기준
 
-Gemini API 요율은 사용 모델군과 컨텍스트 깊이에 따라 다르게 적용됩니다:
-
-| 제미나이 모델 그룹 | 입력 요금 (1M 토큰당) | 출력 요금 (1M 토큰당) | 캐시 리드 요금 (1M 토큰당) |
-| :--- | :--- | :--- | :--- |
-| **Gemini 3.5 Flash** | $1.50 | $9.00 | $0.15 |
-| **Gemini 3.1 Pro** *(컨텍스트 200k 이하)* | $2.00 | $12.00 | $0.20 |
-| **Gemini 3.1 Pro** *(컨텍스트 200k 초과)* | $4.00 | $18.00 | $0.40 |
-| **Gemini 3.1 Flash** | $0.25 | $1.50 | $0.025 |
+| 지표 | 산출 방식 / 데이터 출처 | 동작 설명 |
+| :--- | :--- | :--- |
+| **Remain % (5h / w)** | `data.quota[bucket].remaining_fraction * 100` | 5h·주간 잔여 비율에 개별 경고 색상 적용 및 양쪽 리셋 카운트다운 표시 |
+| **In / In(cache) / Out** | `transcript.jsonl` 모델 스텝 단일 패스 합산 | 중복 가산 없는 정확한 세션 누적 토큰(트랜스크립트 미존재 시 `stdin` 폴백) |
+| **Hit %** | `cache_read / (in_uncached + cache_read) * 100` | `In(cache)` 바로 옆에 표시(`>=70%` 초록, `>=30%` 주황, `<30%` 빨강) |
+| **Context** | 최신 프롬프트 스텝 `input + cache_read + cache_creation` | 실제 현재 프롬프트 점유율 및 `⚠️ >200k!` 경고 표시 |
 
 ---
 
@@ -363,26 +384,63 @@ DEBUG=1 node status_line.js < stdin.log
 
 ```
 agy-status-line/
-├── status_line.js              # 상태 바 출력을 담당하는 코어 렌더러
+├── status_line.js              # 상태 바 코어 메인 엔트리 렌더러
 ├── install.js                  # 연동 주입 및 설정 백업 자동화 스크립트
 ├── doctor.js                   # 직관적인 대화형 환경 진단 도구
-├── plugin.json                 # 플러그인 메타 스펙 명세서 (작업자: Tiny)
+├── plugin.json                 # 플러그인 메타 명세서 (작업자: Tiny)
 ├── session_state.example.json  # 로컬 상태 데이터 저장소 모형 스키마
 ├── LICENSE                     # MIT 라이선스
 ├── README.md                   # 본 이중 언어 매뉴얼 페이지
 ├── .gitignore
+├── lib/                        # 구조적으로 분할된 핵심 헬퍼 모듈 디렉터리
+│   ├── activity.js             # OS 태스크 및 서브에이전트 통계 모니터링
+│   ├── calibration.js          # 대화 이력 로그 기반 실시간 보정 계산
+│   ├── model_config.js         # 모델별 단가 및 TPM/RPM 속도 제한 설정
+│   ├── quota.js                # 로컬 언어 서버 백그라운드 비동기 통신
+│   ├── render_status.js        # 너비별 화면 분할 레이아웃 조율 빌더
+│   ├── render_utils.js         # ANSI 색상 이스케이프 및 단위 축약 헬퍼
+│   ├── state.js                # 원자적 세션 상태 병합 및 안전한 파일 입출력
+│   └── themes.js               # CLI 시각 테마 색상표 및 에모지 매핑
 ├── commands/
-│   └── status.md               # /status 슬래시 명령어 통합 정의
+│   ├── status.md               # /status 슬래시 명령어 통합 정의
+│   └── refresh.md              # 캐시 리프레시 명세 가이드 커맨드
 └── skills/
-    └── status_line_plugin/
-        └── SKILL.md            # 에이전트 연동용 status_line_plugin 스킬 파일
+    ├── status_line_plugin/
+    │   └── SKILL.md            # 에이전트 연동용 status_line_plugin 스킬 파일
+    └── status-line-refresh/
+        ├── SKILL.md            # 쿼타 캐시 동기화 무효화용 유틸리티 스킬
+        └── scripts/
+            └── refresh.js      # 수동 캐시 파괴 및 서버 강제 갱신 실행 스크립트
 ```
+
+---
+
+## 🔄 캐시 관리 및 강제 동기화 정책
+
+본 플러그인은 CLI 명령어 반응 시 지연 시간(Latency)이 발생하는 것을 완전히 원천 방지하기 위해 30초 주기의 비동기 백그라운드 캐시를 유지합니다. 만약 수동으로 캐시 메모리를 리셋하고 즉각 서버로부터 상태 동기화를 진행하고 싶으시다면 다음 명령어를 터미널에 입력하십시오:
+
+```bash
+node skills/status-line-refresh/scripts/refresh.js
+```
+
+이외에도 세션 실행 도중 `/sync` 슬래시 명령어 또는 `status-line-refresh` 스킬을 작동시켜 최근 5시간 누적 수치와 서버 데이터를 수동 보정하실 수도 있습니다.
 
 ---
 
 ## 📝 업데이트 내역 (Changelog)
 
+### v0.7.0 (Antigravity CLI v1.5.20 대응 개편)
+- **`agy v1.5.20` 맞춤형 슬림 2줄 대시보드** — 최신 CLI가 `stdin`으로 제공하는 `data.quota`, `cycle_mode`, `agent_state` 및 `transcript.jsonl` 토큰 로그를 기준으로 Wide(`>=132`), Medium(`95–131`), Narrow(`<=94`) 레이아웃을 전면 재설계했습니다.
+- **실행 모드 배지 및 플랜명 상시 표기** — `[Auto]`, `[Plan]`, `[Accept-Edits]`, `[Default]` 실행 모드를 추가하고, `AGY_CLI_HIDE_ACCOUNT_INFO=1` 환경에서도 플랜명(`[Google AI Pro]`)이 숨겨지지 않고 항상 보이도록 개선했습니다.
+- **실서버 5h/주간 잔여량 & 듀얼 리셋 카운트다운** — 5h·주간 잔여 비율에 각각 독립적인 경고 색상을 적용하고, 두 리셋 남은 시간을 함께 표시합니다(미사용 3P 버킷의 `1970-01-01` 더미 리셋은 자동 제외).
+- **미사용·오작동 레거시 요소 정리 및 버그 수정**:
+  - 최신 CLI에서 항상 `0`만 출력되던 옛 1줄 우측 지표(`Subagents`, `Tasks`, `Art`, `Progress`)와 매 렌더마다 실행되던 `ps` 프로세스 스캔 오버헤드를 제거했습니다.
+  - 실제 서버 수치와 어긋나던 임의 1M 토큰 선형 보간과 신형 모델(`Orchestrator (Neon)` 등)과 맞지 않던 하드코딩 가상 `$` 비용 계산을 제거했습니다.
+  - 세션 누적 토큰으로 나누던 `Context` 계산 버그를 수정해 실제 최신 프롬프트 점유량을 표시하고, 렌더마다 캐시 토큰이 중복 합산되던 문제를 `transcript.jsonl` 단일 패스 합산으로 해결했습니다.
+  - 캐시 히트율(`Hit %`)을 `In(cache)` 바로 옆으로 옮기고, `Ctx`를 `Context`로, CLI 버전(`v1.5.20`)을 우측 하단으로 이동했습니다.
+
 ### v0.5.0
+- **코드베이스 모듈화 및 리팩토링** — 거대했던 단일 파일 `status_line.js` 구조를 결합도가 낮고 격리성이 뛰어난 도메인별 헬퍼 모듈(`lib/` 디렉터리)로 전면 분할 추출하여, 코드의 유지보수성, 에러 바운더리 보호 능력 및 예외 복원력을 대폭 격상했습니다.
 - **로컬 랭귀지 서버 쿼터 동기화 (`GetUserStatus`)** — 기존의 구글 클라우드 원격 API 호출 방식에서 로컬에서 동작하는 고성능 Antigravity Language Server API (`GetUserStatus`) 호출 방식으로 전면 업그레이드했습니다. 이를 통해 로컬 OAuth 인증 파일에 대한 의존도를 배제하여 보안성과 속도, 연동의 견고함을 극대화했습니다.
 - **동적 모델 설정 매핑 지원** — `flash`, `pro`, `sonnet`, `opus`, `gpt` 등 다양한 모델 계열에 대하여 언어 서버가 반환하는 세부 설정 데이터를 기반으로 쿼터 한도와 가용성을 자동으로 정밀 파싱하고 일치시킵니다.
 - **진보된 CLI 옵션 및 도구 명령어 탑재** — 독립 실행을 위한 CLI 옵션 (`--version` / `-v`, `--help` / `-h`) 및 CLI에서 직접 쿼터 데이터를 조회하고 캐시할 수 있는 `--fetch-quota <model> [project] [session]` 도구 모드를 도입했습니다.

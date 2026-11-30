@@ -1,6 +1,6 @@
 ---
-name: status-line-plugin
-description: Rich 3-line terminal status bar for Antigravity CLI showing model info, billing plan, real-time token usage, 5-hour cumulative cost tracking, active subagents, task progress, and context utilization with split-justified layout and ANSI themes.
+name: status_line_plugin
+description: Slim 2-line terminal status bar for Antigravity CLI v1.5.20 showing agent state, cycle mode, billing plan, model, 5h/weekly remaining quotas and reset timers, transcript-verified token & cache hit rate metrics, and current context utilization.
 ---
 
 # Status Line Plugin Skill
@@ -9,52 +9,42 @@ This skill configures the Antigravity CLI terminal status bar renderer powered b
 
 ## Layout Overview
 
-The status bar renders as 3 lines, each split-justified (left and right aligned to terminal margins):
+The status bar renders as 2 lines, each split-justified (left and right aligned to terminal margins):
 
-### Line 1 — Work Status & Billing Plan
+### Line 1 — Agent State, Mode, Plan, Model & Quotas
 ```
-{emoji} {AgentState} [{BillingPlan}]         ⏳ Subagents:{n} | ⚙️ Tasks:{n} | 🎨 Art:{n} | 🎯 Progress:{n}%
-```
-
-### Line 2 — Model & Cost
-```
-🤖 [{ModelName}]                             💵 ${session} (5h: ${cumulative} [Xh Xm left])
+{emoji} {AgentState} [{CycleMode}] [{BillingPlan}] {Sandbox} | 🤖 {ModelName}   ● Remain: {5h}%({5hRst}) / {w}%({wRst})
 ```
 
-### Line 3 — Token & Context
+### Line 2 — Token Usage, Cache Hit Rate, Context & Version
 ```
-📥 In:{input} (+{delta} / 5h:{cum}) | 📤 Out:{output} (+{delta} / 5h:{cum}) | ⚡ Cache:{cache} (+{delta} / 5h:{cum})    🧠 Ctx: {used}/{total} ({pct}%)
+📥 In:{uncached} | ⚡ In(cache):{cache} (Hit {hit}%) | 📤 Out:{output}          🧠 Context: {used}/{total} ({pct}%) ⚠️ >200k! | v{cliVersion}
 ```
 
 ## Field Reference
 
 | Field | Description |
 |---|---|
-| `{emoji}` | Agent state emoji: 🧠 thinking / 🔍 reviewing / ⚡ executing / 📝 planning / 💤 idle |
-| `{AgentState}` | Current agent state text label |
-| `{BillingPlan}` | Google billing plan tier (e.g. `Google AI Enterprise`) |
-| `🤖 {ModelName}` | Active model display name (e.g. `Gemini 2.5 Flash`) |
-| `💵 ${session}` | Estimated cost for current session (emerald green) |
-| `5h: ${cumulative}` | Cumulative cost across all sessions in the 5-hour window (vibrant gold) |
-| `[Xh Xm left]` | Time remaining until the 5-hour usage window resets |
-| `⏳ Subagents` | Number of active subagents detected via transcript parsing |
-| `⚙️ Tasks` | Number of active background tasks (PPID-based) |
-| `🎨 Art` | Count of artifacts generated in this conversation |
-| `🎯 Progress` | task.md checklist completion percentage |
-| `📥 In` | Current session cumulative input token count (+ current step delta / 5h cumulative total) |
-| `📤 Out` | Current session cumulative output token count (+ current step delta / 5h cumulative total) |
-| `⚡ Cache` | Current session cumulative cache-read token count (+ current step delta / 5h cumulative total) |
-| `🧠 Ctx` | Context window utilization: used tokens / total size (%) |
+| `{emoji} {AgentState}` | Agent state (`⚡ Working`, `🔧 Tool`, `🧠 Thinking`, `💤 Idle`, etc.) |
+| `[{CycleMode}]` | Active execution mode from `cycle_mode` (`Auto`, `Plan`, `Accept-Edits`, `Default`) |
+| `[{BillingPlan}]` | Billing plan tier (e.g. `Google AI Pro`), always shown |
+| `{Sandbox}` | Execution environment (`🔓 Native` or `🛡️ Sandbox`) |
+| `🤖 {ModelName}` | Active model display name (e.g. `Orchestrator (Neon)`) |
+| `● Remain: {5h}% / {w}%` | Ground-truth 5h and weekly remaining percentages with independent warning colors and dual reset timers |
+| `📥 In` | Session cumulative uncached input tokens (`transcript.jsonl`) |
+| `⚡ In(cache) (Hit %)` | Session cumulative cache-read input tokens and cache hit rate `cacheRead / (inUncached + cacheRead) * 100` |
+| `📤 Out` | Session cumulative output tokens (`transcript.jsonl`) |
+| `🧠 Context` | Current prompt context occupancy: used tokens / window size (`%`) + `⚠️ >200k!` alert |
+| `v{cliVersion}` | Antigravity CLI version shown at bottom-right |
 
 ## Color Behavior
 
 | Element | Color Logic |
 |---|---|
 | Model name | Bold purple/violet (theme-specific) |
-| Session cost | Emerald green |
-| Cumulative 5h cost | Vibrant gold `\x1b[38;5;220m` |
-| Active subagents (>0) | Glowing orange `\x1b[38;5;208m` |
-| Context utilization | Green → Amber → Crimson based on usage level |
+| Remaining quota (5h / weekly) | Green (`>=50%`), Amber (`<50%`), Crimson (`<20%`) independently per bucket |
+| Cache hit rate | Green (`>=70%`), Amber (`>=30%`), Crimson (`<30%`) |
+| Context utilization | Green (`<50%`), Amber (`>=50%`), Crimson (`>=80%`) |
 
 ## Themes
 

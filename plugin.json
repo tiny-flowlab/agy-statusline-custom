@@ -1,7 +1,7 @@
 {
   "name": "agy-status-line",
-  "version": "0.5.0",
-  "description": "A rich 3-line terminal status bar plugin for Antigravity CLI — showing model info, billing plan, real-time token usage, 5-hour cumulative cost tracking, active subagents, task progress, and context utilization.",
+  "version": "0.7.0",
+  "description": "A slim 2-line terminal status bar plugin for Antigravity CLI — showing agent state, cycle mode, billing plan, model, 5h/weekly remaining quotas & reset timers, accurate token/cache hit rate, and context utilization.",
   "author": {
     "name": "Tiny",
     "url": "https://tiny-flowlab.com"
@@ -22,8 +22,5 @@
     "plugin",
     "token-usage",
     "cost-tracking"
-  ],
-  "engines": {
-    "node": ">=18.0.0"
-  }
+  ]
 }
