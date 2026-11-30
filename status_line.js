@@ -562,6 +562,7 @@ process.stdin.on('end', async () => {
       resetWeeklyStr,
       resetWeeklyCompact
     },
+    themeName,
     themeTokens: t,
     reset
   });
