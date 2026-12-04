@@ -74,7 +74,7 @@ npm install -g .
 ### 1. Clone this Plugin Repository
 ```bash
 git clone https://github.com/tiny-flowlab/agy-statusline-custom.git
-cd agy-status-line
+cd agy-statusline-custom
 ```
 
 ### 2. Run the Portable Installer
@@ -91,7 +91,7 @@ node doctor.js
 ```
 
 ### 4. Run a New Session
-Boot your Antigravity agent. The gorgeous 3-line status bar will display seamlessly at the bottom of your terminal during each thinking/execution step!
+Boot your Antigravity agent. The gorgeous 2-line status bar will display seamlessly at the bottom of your terminal during each thinking/execution step!
 
 ---
 
@@ -301,7 +301,7 @@ npm install -g .
 ### 1. 플러그인 저장소 복제
 ```bash
 git clone https://github.com/tiny-flowlab/agy-statusline-custom.git
-cd agy-status-line
+cd agy-statusline-custom
 ```
 
 ### 2. 자동 설치 프로그램 실행
